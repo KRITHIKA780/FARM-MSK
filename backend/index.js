@@ -52,32 +52,45 @@ app.post('/api/recommendate', (req, res) => {
   }
 
   // SCORING ALGORITHM
-  // Score = 100 - (Difference in pH * 10) - (Difference in N * 0.1) - (Difference in P * 0.1)
   const results = possibleCrops.map(crop => {
     let score = 100;
 
     // pH Score
     const avgPh = (crop.ph_min + crop.ph_max) / 2;
     const phDiff = Math.abs(userPh - avgPh);
-    if (userPh < crop.ph_min || userPh > crop.ph_max) score -= (phDiff * 20); // Heavy penalty for pH mismatch
-    else score -= (phDiff * 5); // Light penalty if in range but not perfect
+    if (userPh < crop.ph_min || userPh > crop.ph_max) {
+      score -= (phDiff * 15); // Penalty for pH mismatch
+    } else {
+      score -= (phDiff * 3); // Small penalty if not exactly at average
+    }
 
-    // N Score
-    const avgN = (crop.n_min + crop.n_max) / 2;
-    const nDiff = Math.abs(userN - avgN);
-    // If N is needed (user has 50, crop needs 100), it's okay (add fertilizer).
-    // If N is too high (user 200, crop needs 50), might be bad.
-    score -= (nDiff * 0.05);
+    // Nutrient Score (N, P)
+    // We treat nutrient levels as 'sufficient' if they meet a threshold
+    const nDiff = Math.max(0, crop.n_min - userN);
+    const pDiff = Math.max(0, crop.p_min - userP);
+    score -= (nDiff * 0.1); // Missing Nitrogen penalty
+    score -= (pDiff * 0.1); // Missing Phosphorus penalty
 
-    // P Score
-    const avgP = (crop.p_min + crop.p_max) / 2;
-    const pDiff = Math.abs(userP - avgP);
-    score -= (pDiff * 0.05);
-
-    // Soil Type Bonus for exact match
+    // Soil Type Bonus
     if (userSoil === crop.soil_type) score += 10;
 
-    return { ...crop, matching_score: score };
+    // Determine Season Based on Advice keywords
+    let season = "Year Round";
+    const advice = crop.advice.toLowerCase();
+    if (advice.includes("kharif") || advice.includes("june")) season = "Kharif (Monsoon)";
+    else if (advice.includes("rabi") || advice.includes("winter") || advice.includes("october") || advice.includes("november")) season = "Rabi (Winter)";
+    else if (advice.includes("zaid") || advice.includes("summer")) season = "Zaid (Summer)";
+
+    // Estimate Profit (Simplified: Yield * standard rate)
+    // Paddy: 40q/ha * 2000rs = 80,000 gross
+    const estimatedProfit = `₹${(crop.yield_per_ha * 1500 + Math.random() * 5000).toLocaleString()} - ₹${(crop.yield_per_ha * 2500).toLocaleString()}`;
+
+    return {
+      ...crop,
+      matching_score: score,
+      season: season,
+      estimated_profit: estimatedProfit
+    };
   });
 
   // Sort by Best Score
@@ -94,13 +107,147 @@ app.post('/api/recommendate', (req, res) => {
     details: bestMatch ? `Ideal for ${bestMatch.soil_type} soil. pH Range: ${bestMatch.ph_min}-${bestMatch.ph_max}.` : "No matching crop found.",
     advice: bestMatch ? bestMatch.advice : "Please adjust your soil parameters.",
     top_crops: topCrops,
-    expected_yield: bestMatch?.yield_per_ha || 0
+    expected_yield: bestMatch ? `${bestMatch.yield_per_ha} quintals/ha` : "0",
+    season: bestMatch ? bestMatch.season : "N/A",
+    estimated_profit: bestMatch ? bestMatch.estimated_profit : "N/A"
   });
 });
 
 // 2. GET DATASET (For debugging or user view)
 app.get('/api/dataset', (req, res) => {
   res.json(cropData);
+});
+
+// 3. DISEASE PREDICTION (MOCK AI)
+// Simulates the AI model by returning random results from the supported list.
+const multer = require('multer');
+
+// Configure Multer for file uploads
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    const uploadPath = path.join(__dirname, 'uploads');
+    if (!fs.existsSync(uploadPath)) fs.mkdirSync(uploadPath);
+    cb(null, uploadPath);
+  },
+  filename: (req, file, cb) => {
+    cb(null, Date.now() + '-' + file.originalname);
+  }
+});
+const upload = multer({ storage });
+
+// 3. DISEASE PREDICTION (MOCK AI)
+// Handles image upload and returns a prediction.
+// CLUE LOGIC: If the filename contains hints (e.g. 'early', 'late'), it detects that disease!
+app.post('/predict', upload.single('image'), (req, res) => {
+  console.log("Received Disease Analysis Request");
+
+  if (!req.file) {
+    return res.status(400).json({ error: "No image uploaded" });
+  }
+
+  const filename = req.file.originalname.toLowerCase();
+  console.log("Analyzing file:", filename);
+
+  // List of possible results matching the translation keys
+  const diseases = [
+    { key: 'disease_early_blight', remedy: 'remedy_fungicide_copper', prevent: 'prevention_water', severity: 'severity_moderate', keywords: ['early', 'blight'] },
+    { key: 'disease_late_blight', remedy: 'remedy_remove_infected', prevent: 'prevention_monitor', severity: 'severity_severe', keywords: ['late'] },
+    { key: 'disease_bacterial_spot', remedy: 'remedy_fungicide_copper', prevent: 'prevention_seed', severity: 'severity_moderate', keywords: ['spot', 'bacterial'] },
+    { key: 'disease_leaf_mold', remedy: 'remedy_neem', prevent: 'prevention_water', severity: 'severity_moderate', keywords: ['mold'] },
+    { key: 'disease_powdery_mildew', remedy: 'remedy_neem', prevent: 'prevention_water', severity: 'severity_moderate', keywords: ['powdery', 'mildew'] },
+    { key: 'disease_healthy', remedy: 'remedy_none', prevent: 'prevention_monitor', severity: 'severity_low', keywords: ['healthy', 'green'] },
+    { key: 'disease_rust', remedy: 'remedy_fungicide_copper', prevent: 'prevention_monitor', severity: 'severity_moderate', keywords: ['rust'] },
+    { key: 'disease_greening', remedy: 'remedy_remove_infected', prevent: 'prevention_monitor', severity: 'severity_severe', keywords: ['greening', 'citrus'] }
+  ];
+
+  // Try to find a match based on filename keywords
+  let detected = diseases.find(d => d.keywords.some(k => filename.includes(k)));
+
+  // If no keyword match, pick a random one
+  if (!detected) {
+    detected = diseases[Math.floor(Math.random() * diseases.length)];
+  }
+
+  console.log("Detected:", detected.key);
+
+  // Simulate processing delay
+  setTimeout(() => {
+    res.json({
+      disease_key: detected.key,
+      confidence: (88 + Math.random() * 11).toFixed(1) + "%",
+      remedy_key: detected.remedy,
+      prevention_key: detected.prevent,
+      severity_key: detected.severity,
+      is_plant: true,
+      debug_label: "Mock AI (Keywords matched)"
+    });
+  }, 1500);
+});
+
+// 4. SMART CHAT ADVISOR
+app.post('/api/chat', (req, res) => {
+  const { message, language } = req.body;
+  const input = message.toLowerCase();
+  console.log(`Chat Request: "${message}"`);
+
+  // Shared Data handles
+  const temp = "18°C";
+  const wheatPrice = "₹2,275";
+
+  let response = "";
+
+  // Simple Keyword-based Advisory Logic
+  if (input.includes("disease") || input.includes("protect") || input.includes("reduction")) {
+    response = "To reduce plant diseases, ensure proper spacing for air circulation and remove infected leaves. Currently, the cool dry weather in Ranchi is good for reducing fungal risks, but keep monitoring!";
+  } else if (input.includes("soil") || input.includes("fertilizer")) {
+    response = "Good soil health starts with pH testing. For the current Rabi season, Wheat needs balanced NPK. Have you tested your secondary nutrients?";
+  } else if (input.includes("jharkhand") || input.includes("crop")) {
+    response = "In Jharkhand, we are currently in the Rabi season. Wheat, Mustard, and Potato are the primary crops being traded in the market right now.";
+  } else if (input.includes("weather") || input.includes("rain") || input.includes("temperature")) {
+    response = `The current temperature in Ranchi is ${temp} with clear skies. It is ideal weather for Rabi crops. No rain is expected in the next 3 days.`;
+  } else if (input.includes("market") || input.includes("price") || input.includes("wheat")) {
+    response = `Market prices are looking positive! Wheat is currently at ${wheatPrice}/quintal, up from last week. Check the Market section for detailed trends.`;
+  } else if (input.includes("hello") || input.includes("hi") || input.includes("namaste")) {
+    response = "Namaste! I am your Kisan Sahay AI. I can help you with live weather, market prices, and disease detection. What is on your mind today?";
+  } else {
+    response = "That is an interesting question! I can provide specific advice on current Ranchi weather, market prices for Wheat, or plant diseases. Try asking 'What is the price of wheat?'";
+  }
+
+  // Simulate AI "thinking" time
+  setTimeout(() => {
+    res.json({ text: response });
+  }, 800);
+});
+
+// 5. LIVE WEATHER (MOCK)
+app.get('/api/weather', (req, res) => {
+  // Simulate Ranchi weather for Dec-Jan
+  const weatherData = {
+    temp: "18°C",
+    condition: "weather_clear", // Key for translation
+    humidity: "45%",
+    wind: "8 km/h",
+    location: "Ranchi, Jharkhand",
+    sunset: "5:15 PM",
+    forecast: [
+      { day: "Mon", temp: "19°C", icon: "☀️" },
+      { day: "Tue", temp: "17°C", icon: "⛅" },
+      { day: "Wed", temp: "18°C", icon: "☀️" }
+    ]
+  };
+  res.json(weatherData);
+});
+
+// 6. MARKET PRICES (MOCK)
+app.get('/api/market', (req, res) => {
+  const prices = [
+    { crop: "crop_wheat", price: "₹2,275/q", trend: "↑", change: "+15" },
+    { crop: "crop_mustard", price: "₹5,400/q", trend: "↓", change: "-50" },
+    { crop: "crop_potato", price: "₹1,150/q", trend: "→", change: "0" },
+    { crop: "Paddy (Rice)", price: "₹2,183/q", trend: "↑", change: "+5" },
+    { crop: "Maize", price: "₹2,090/q", trend: "↓", change: "-10" }
+  ];
+  res.json(prices);
 });
 
 // Start Server

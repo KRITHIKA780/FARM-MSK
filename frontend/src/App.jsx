@@ -11,7 +11,9 @@ import './styles.css';
   - Weather & Market Features
 */
 
-export default function App() {
+const API_BASE_URL = 'http://localhost:5000';
+
+function App() {
   const { t, i18n } = useTranslation();
 
   // Navigation
@@ -38,6 +40,7 @@ export default function App() {
 
   // Disease Detection
   const [image, setImage] = useState(null);
+  const [selectedFile, setSelectedFile] = useState(null);
   const [diseaseResult, setDiseaseResult] = useState(null);
 
   // Weather
@@ -62,9 +65,32 @@ export default function App() {
   const [chatHistory, setChatHistory] = useState([]);
   const [chatInput, setChatInput] = useState('');
 
-  // Initialize chat with translated welcome message
+  // Initialize data (Chat, Weather, Market)
   useEffect(() => {
     setChatHistory([{ role: 'bot', text: t('chat_welcome') }]);
+
+    // Fetch Weather
+    const fetchWeather = async () => {
+      try {
+        const res = await axios.get(`${API_BASE_URL}/api/weather`);
+        setWeather(res.data);
+      } catch (err) {
+        console.error("Weather fetch error:", err);
+      }
+    };
+
+    // Fetch Market Prices
+    const fetchMarket = async () => {
+      try {
+        const res = await axios.get(`${API_BASE_URL}/api/market`);
+        setMarketPrices(res.data);
+      } catch (err) {
+        console.error("Market fetch error:", err);
+      }
+    };
+
+    fetchWeather();
+    fetchMarket();
   }, [i18n.language, t]);
 
   // Handlers
@@ -87,43 +113,83 @@ export default function App() {
     }
   };
 
-  const getRecommendation = () => {
+  const getRecommendation = async () => {
     if (!soilData.ph || !soilData.nitrogen || !soilData.phosphorus) {
       alert(t('error_fill_fields') || 'Please fill all required fields!');
       return;
     }
 
     setLoading(true);
-    setTimeout(() => {
-      // Store KEYS only, not translated strings
-      setRecommendation({
-        crops: ['crop_wheat', 'crop_mustard', 'crop_potato'],
-        primaryCrop: 'crop_wheat',
-        expected_yield: '45-50 q/ha',
-        estimated_profit: '₹35,000-40,000',
-        season: 'season_rabi',
-        irrigation: 'irrigation_medium',
-        fertilizer: 'NPK 120:60:40',
-        notes: 'recommendation_note'
+    try {
+      const response = await axios.post(`${API_BASE_URL}/api/recommendate`, {
+        ph: soilData.ph,
+        nitrogen: soilData.nitrogen,
+        phosphorus: soilData.phosphorus,
+        moisture: soilData.moisture,
+        soilType: soilData.soilType
       });
-      setLoading(false);
+
+      const data = response.data;
+
+      // Map the backend response to the frontend state
+      setRecommendation({
+        primaryCrop: data.crop, // Backend returns the name, we'll try to translate it in JSX
+        crops: data.top_crops || [],
+        expected_yield: `${data.expected_yield} q/ha`,
+        estimated_profit: `High Confidence: ${data.confidence}`,
+        season: data.season || 'N/A',
+        irrigation: data.irrigation || 'Medium',
+        fertilizer: `N:${soilData.nitrogen} P:${soilData.phosphorus}`,
+        notes: data.advice
+      });
+
       setPage('soil_result');
-    }, 1500);
+    } catch (error) {
+      console.error("Soil recommendation error:", error);
+      alert(t('error_connect_ai') || "Soil server unreachable");
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const analyzeDisease = () => {
-    if (!image) return;
+  const analyzeDisease = async () => {
+    if (!selectedFile) return;
     setLoading(true);
-    setTimeout(() => {
-      setDiseaseResult({
-        name: t('disease_blight'),
-        confidence: '94%',
-        severity: t('severity_moderate'),
-        remedy: t('remedy_fungicide'),
-        prevention: t('prevention_tips') || 'Ensure proper drainage and avoid overhead irrigation.'
+    setDiseaseResult(null);
+
+    const formData = new FormData();
+    formData.append('image', selectedFile);
+
+    try {
+      // Updated to point to the main backend on port 5000
+      const response = await axios.post(`${API_BASE_URL}/predict`, formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
       });
+
+      const data = response.data;
+      if (data.error) {
+        alert("Error: " + data.error);
+        return;
+      }
+
+      setDiseaseResult({
+        disease_key: data.disease_key,
+        confidence: data.confidence,
+        severity_key: data.severity_key || 'severity_moderate',
+        remedy_key: data.remedy_key,
+        prevention_key: data.prevention_key || 'prevention_tips',
+        is_plant: data.is_plant,
+        debug_label: data.debug_label
+      });
+
+    } catch (error) {
+      console.error("Disease detection error:", error);
+      alert(t('error_connect_ai') || "AI Server unreachable");
+    } finally {
       setLoading(false);
-    }, 2000);
+    }
   };
 
   // Generic Voice Input Handler
@@ -178,16 +244,31 @@ export default function App() {
     performVoiceInput(setUsername);
   };
 
-  const sendChat = () => {
+  const sendChat = async () => {
     if (!chatInput.trim()) return;
-    setChatHistory([...chatHistory, { role: 'user', text: chatInput }]);
-    setTimeout(() => {
+
+    const userMsg = { role: 'user', text: chatInput };
+    setChatHistory(prev => [...prev, userMsg]);
+    const currentInput = chatInput;
+    setChatInput('');
+
+    try {
+      const response = await axios.post(`${API_BASE_URL}/api/chat`, {
+        message: currentInput,
+        language: i18n.language
+      });
+
       setChatHistory(prev => [...prev, {
         role: 'bot',
-        text: t('chat_response') || 'I can help you with soil analysis, disease detection, and farming advice. Please use the dashboard modules for detailed assistance.'
+        text: response.data.text
       }]);
-    }, 1000);
-    setChatInput('');
+    } catch (err) {
+      console.error("Chat Error:", err);
+      setChatHistory(prev => [...prev, {
+        role: 'bot',
+        text: t('error_connect_ai') || "I'm having trouble connecting to my brain right now. Please try again soon!"
+      }]);
+    }
   };
 
   // LOGIN PAGE
@@ -353,8 +434,11 @@ export default function App() {
                 <div className="stat-icon">📈</div>
                 <div className="stat-content">
                   <div className="stat-label">{t('market') || 'Market'}</div>
-                  <div className="stat-value">₹2,150</div>
-                  <div className="stat-detail">{t('wheat_price') || 'Wheat/Quintal'}</div>
+                  <div className="stat-value">{marketPrices[0]?.price || 'N/A'}</div>
+                  <div className="stat-detail">
+                    {t(marketPrices[0]?.crop) || 'Loading...'}
+                    <span className={`trend-${marketPrices[0]?.trend === '↑' ? 'up' : 'down'}`}> {marketPrices[0]?.trend}</span>
+                  </div>
                 </div>
               </div>
               <div className="stat-card alert-card">
@@ -510,6 +594,9 @@ export default function App() {
                     <option value="clay">{t('soil_clay')}</option>
                     <option value="black">{t('soil_black') || 'Black Soil'}</option>
                     <option value="red">{t('soil_red') || 'Red Soil'}</option>
+                    <option value="laterite">{t('soil_laterite') || 'Laterite Soil'}</option>
+                    <option value="yellow">{t('soil_yellow') || 'Yellow Soil'}</option>
+                    <option value="mica">{t('soil_mica') || 'Mica-rich Soil'}</option>
                   </select>
                 </div>
               </div>
@@ -619,6 +706,7 @@ export default function App() {
                 onChange={e => {
                   if (e.target.files[0]) {
                     setImage(URL.createObjectURL(e.target.files[0]));
+                    setSelectedFile(e.target.files[0]);
                     setDiseaseResult(null);
                   }
                 }}
@@ -639,22 +727,26 @@ export default function App() {
               {diseaseResult && (
                 <div className="disease-result">
                   <div className="disease-header">
-                    <h3>{diseaseResult.name}</h3>
+                    <h3>
+                      {diseaseResult.is_plant
+                        ? t(diseaseResult.disease_key)
+                        : `${t('disease_unknown_object') || 'Unknown Object'} (${diseaseResult.debug_label})`}
+                    </h3>
                     <div className="confidence-badge">{diseaseResult.confidence}</div>
                   </div>
                   <div className="severity-indicator">
                     <span>{t('severity') || 'Severity'}:</span>
-                    <span className={`severity ${diseaseResult.severity.toLowerCase()}`}>
-                      {diseaseResult.severity}
+                    <span className={`severity ${diseaseResult.severity_key.replace('severity_', '')}`}>
+                      {t(diseaseResult.severity_key)}
                     </span>
                   </div>
                   <div className="remedy-section">
                     <h4>💊 {t('remedy')}</h4>
-                    <p>{diseaseResult.remedy}</p>
+                    <p>{t(diseaseResult.remedy_key)}</p>
                   </div>
                   <div className="prevention-section">
                     <h4>🛡️ {t('prevention') || 'Prevention'}</h4>
-                    <p>{diseaseResult.prevention}</p>
+                    <p>{t(diseaseResult.prevention_key)}</p>
                   </div>
                 </div>
               )}
@@ -734,3 +826,5 @@ export default function App() {
     </div>
   );
 }
+
+export default App;
