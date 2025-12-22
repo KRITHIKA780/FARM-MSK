@@ -94,22 +94,35 @@ function App() {
   }, [i18n.language, t]);
 
   // Handlers
-  const handleAuth = (e) => {
+  const handleAuth = async (e) => {
     e.preventDefault();
     if (isSignup) {
       if (username && password && phone && age) {
-        alert(t('signup_success') || 'Account created successfully!');
-        setIsSignup(false);
-        return;
+        try {
+          await axios.post(`${API_BASE_URL}/api/signup`, { username, password, phone, age });
+          alert(t('signup_success') || 'Account created successfully!');
+          setIsSignup(false);
+        } catch (err) {
+          console.error("Signup Error:", err);
+          alert(err.response?.data?.error || "Signup failed. Please try again.");
+        }
       } else {
         alert(t('error_fill_fields') || 'Please fill all fields');
-        return;
       }
-    }
-    if (username && password) {
-      setPage('home');
     } else {
-      alert(t('error_credentials') || 'Please enter valid credentials');
+      if (username && password) {
+        try {
+          const response = await axios.post(`${API_BASE_URL}/api/login`, { username, password });
+          if (response.data.success) {
+            setPage('home');
+          }
+        } catch (err) {
+          console.error("Login Error:", err);
+          alert(err.response?.data?.error || (t('error_credentials') || 'Please enter valid credentials'));
+        }
+      } else {
+        alert(t('error_credentials') || 'Please enter valid credentials');
+      }
     }
   };
 
@@ -133,15 +146,31 @@ function App() {
 
       // Map the backend response to the frontend state
       setRecommendation({
-        primaryCrop: data.crop, // Backend returns the name, we'll try to translate it in JSX
+        primaryCrop: data.crop,
         crops: data.top_crops || [],
-        expected_yield: `${data.expected_yield} q/ha`,
-        estimated_profit: `High Confidence: ${data.confidence}`,
+        expected_yield: data.expected_yield,
+        confidence: data.confidence,
         season: data.season || 'N/A',
-        irrigation: data.irrigation || 'Medium',
+        irrigation: data.irrigation || 'irrigation_medium',
         fertilizer: `N:${soilData.nitrogen} P:${soilData.phosphorus}`,
-        notes: data.advice
+        notes: data.advice_key || data.advice
       });
+
+      // Announce the result
+      setTimeout(() => {
+        const translatedCrop = t(data.crop);
+        let announcement = translatedCrop;
+
+        if (i18n.language === 'en') announcement = `The recommended crop is ${translatedCrop}`;
+        else if (i18n.language === 'hi') announcement = `आपके लिए सुझाई गई फसल ${translatedCrop} है`;
+        else if (i18n.language === 'te') announcement = `మీకు సిఫార్సు చేయబడిన పంట ${translatedCrop}`;
+        else if (i18n.language === 'ta') announcement = `உங்களுக்கு பரிந்துரைக்கப்பட்ட பயிர் ${translatedCrop}`;
+        else if (i18n.language === 'bn') announcement = `আপনার জন্য প্রস্তাবित ফসল হলো ${translatedCrop}`;
+        else if (i18n.language === 'mr') announcement = `तुमच्यासाठी शिफारस केलेले पीक ${translatedCrop} आहे`;
+        else if (i18n.language === 'or') announcement = `ଆପଣଙ୍କ ପାଇଁ ସୁପାରିଶ କରାଯାଇଥିବା ଫସଲ ହେଉଛି ${translatedCrop}`;
+
+        speakText(announcement);
+      }, 1000);
 
       setPage('soil_result');
     } catch (error) {
@@ -184,12 +213,44 @@ function App() {
         debug_label: data.debug_label
       });
 
+      // Announce Disease Result logic
+      setTimeout(() => {
+        let textToRead = "";
+        if (data.is_plant) {
+          textToRead += `${t(data.disease_key)}. `;
+          textToRead += `${t('remedy')} ${t(data.remedy_key)}`;
+        } else {
+          textToRead += t('disease_unknown_object');
+        }
+        speakText(textToRead);
+      }, 500);
+
     } catch (error) {
       console.error("Disease detection error:", error);
       alert(t('error_connect_ai') || "AI Server unreachable");
-    } finally {
-      setLoading(false);
     }
+  };
+
+  const speakText = (text) => {
+    if (!window.speechSynthesis) {
+      console.error("Speech Synthesis not supported");
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    const langMap = {
+      'en': 'en-US',
+      'hi': 'hi-IN',
+      'te': 'te-IN',
+      'ta': 'ta-IN',
+      'bn': 'bn-IN',
+      'mr': 'mr-IN',
+      'or': 'or-IN'
+    };
+    utterance.lang = langMap[i18n.language] || 'en-US';
+    utterance.rate = 0.9;
+    utterance.pitch = 1;
+    window.speechSynthesis.speak(utterance);
   };
 
   // Generic Voice Input Handler
@@ -234,6 +295,23 @@ function App() {
     };
 
     recognition.start();
+  };
+
+  // Helper to read the page content
+  const readPageContent = () => {
+    let textToRead = "";
+    if (page === 'soil_result' && recommendation) {
+      textToRead += `${t('recommended_crops')}. ${t(recommendation.primaryCrop)}. `;
+      textToRead += `${t('yield')} ${recommendation.expected_yield} quintal per hectare. `;
+      textToRead += `${t('season')} ${t(recommendation.season)}. `;
+      textToRead += `${t('expert_advice')} ${t(recommendation.notes)}`;
+    } else if (page === 'disease' && diseaseResult) {
+      textToRead += `${t(diseaseResult.disease_key)}. `;
+      textToRead += `${t('remedy')} ${t(diseaseResult.remedy_key)}`;
+    } else {
+      textToRead = t('app_tagline');
+    }
+    speakText(textToRead);
   };
 
   const startVoiceInput = () => {
@@ -622,7 +700,10 @@ function App() {
             </button>
 
             <div className="result-card">
-              <div className="result-badge">✅ {t('ai_verified') || 'AI Verified'}</div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div className="result-badge">✅ {t('ai_verified') || 'AI Verified'}</div>
+                <button onClick={readPageContent} className="btn-icon-input" style={{ fontSize: '1.5rem' }} title="Read Aloud">🔊</button>
+              </div>
               <h2 className="result-title">{t('recommended_crops') || 'Recommended Crops'}</h2>
 
               <div className="crop-highlight floating-card">
@@ -634,11 +715,11 @@ function App() {
               <div className="result-grid">
                 <div className="result-item">
                   <span className="result-label">{t('yield')}</span>
-                  <span className="result-value">{recommendation.expected_yield}</span>
+                  <span className="result-value">{recommendation.expected_yield} {t('unit_yield')}</span>
                 </div>
                 <div className="result-item">
                   <span className="result-label">{t('profit')}</span>
-                  <span className="result-value">{recommendation.estimated_profit}</span>
+                  <span className="result-value">{t('confidence')}: {recommendation.confidence}</span>
                 </div>
                 <div className="result-item">
                   <span className="result-label">{t('season') || 'Season'}</span>
@@ -727,12 +808,15 @@ function App() {
               {diseaseResult && (
                 <div className="disease-result">
                   <div className="disease-header">
-                    <h3>
-                      {diseaseResult.is_plant
-                        ? t(diseaseResult.disease_key)
-                        : `${t('disease_unknown_object') || 'Unknown Object'} (${diseaseResult.debug_label})`}
-                    </h3>
-                    <div className="confidence-badge">{diseaseResult.confidence}</div>
+                    <div>
+                      <h3>
+                        {diseaseResult.is_plant
+                          ? t(diseaseResult.disease_key)
+                          : `${t('disease_unknown_object') || 'Unknown Object'} (${diseaseResult.debug_label})`}
+                      </h3>
+                      <div className="confidence-badge">{diseaseResult.confidence}</div>
+                    </div>
+                    <button onClick={readPageContent} className="btn-icon-input" style={{ fontSize: '1.5rem' }} title="Read Aloud">🔊</button>
                   </div>
                   <div className="severity-indicator">
                     <span>{t('severity') || 'Severity'}:</span>

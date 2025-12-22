@@ -20,8 +20,57 @@ try {
 }
 
 // ------------------------------------------
+// USER DATABASE
+// ------------------------------------------
+const USERS_FILE = path.join(__dirname, 'data', 'users.json');
+
+// Ensure data dir exists
+if (!fs.existsSync(path.join(__dirname, 'data'))) {
+  fs.mkdirSync(path.join(__dirname, 'data'));
+}
+
+const getUsers = () => {
+  if (!fs.existsSync(USERS_FILE)) return [];
+  try {
+    return JSON.parse(fs.readFileSync(USERS_FILE));
+  } catch (e) { return []; }
+};
+
+const saveUsers = (users) => {
+  fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2));
+};
+
+// ------------------------------------------
 // API ENDPOINTS
 // ------------------------------------------
+
+// 0. AUTHENTICATION
+app.post('/api/signup', (req, res) => {
+  const { username, password, phone, age } = req.body;
+  if (!username || !password || !phone || !age) {
+    return res.status(400).json({ error: "All fields are required" });
+  }
+  const users = getUsers();
+  if (users.find(u => u.username === username)) {
+    return res.status(400).json({ error: "User already exists. Please login." });
+  }
+  // Simple storage (IN REAL APP, HASH PASSWORDS!)
+  users.push({ username, password, phone, age });
+  saveUsers(users);
+  res.json({ success: true, message: "Account created successfully" });
+});
+
+app.post('/api/login', (req, res) => {
+  const { username, password } = req.body;
+  const users = getUsers();
+  const user = users.find(u => u.username === username && u.password === password);
+
+  if (user) {
+    res.json({ success: true, username: user.username });
+  } else {
+    res.status(401).json({ error: "Invalid username or password" });
+  }
+});
 
 // 1. RECOMMENDATION ENGINE
 app.post('/api/recommendate', (req, res) => {
@@ -76,10 +125,20 @@ app.post('/api/recommendate', (req, res) => {
 
     // Determine Season Based on Advice keywords
     let season = "Year Round";
+    let season_key = "season_year_round";
     const advice = crop.advice.toLowerCase();
-    if (advice.includes("kharif") || advice.includes("june")) season = "Kharif (Monsoon)";
-    else if (advice.includes("rabi") || advice.includes("winter") || advice.includes("october") || advice.includes("november")) season = "Rabi (Winter)";
-    else if (advice.includes("zaid") || advice.includes("summer")) season = "Zaid (Summer)";
+    if (advice.includes("kharif") || advice.includes("june")) {
+      season = "Kharif (Monsoon)";
+      season_key = "season_kharif";
+    }
+    else if (advice.includes("rabi") || advice.includes("winter") || advice.includes("october") || advice.includes("november")) {
+      season = "Rabi (Winter)";
+      season_key = "season_rabi";
+    }
+    else if (advice.includes("zaid") || advice.includes("summer")) {
+      season = "Zaid (Summer)";
+      season_key = "season_zaid";
+    }
 
     // Estimate Profit (Simplified: Yield * standard rate)
     // Paddy: 40q/ha * 2000rs = 80,000 gross
@@ -88,7 +147,9 @@ app.post('/api/recommendate', (req, res) => {
     return {
       ...crop,
       matching_score: score,
+      matching_score: score,
       season: season,
+      season_key: season_key,
       estimated_profit: estimatedProfit
     };
   });
@@ -106,9 +167,10 @@ app.post('/api/recommendate', (req, res) => {
     confidence: bestMatch ? `${Math.min(99, Math.max(50, Math.round(bestMatch.matching_score)))}%` : "0%",
     details: bestMatch ? `Ideal for ${bestMatch.soil_type} soil. pH Range: ${bestMatch.ph_min}-${bestMatch.ph_max}.` : "No matching crop found.",
     advice: bestMatch ? bestMatch.advice : "Please adjust your soil parameters.",
+    advice_key: bestMatch ? bestMatch.advice_key : "advice_generic",
     top_crops: topCrops,
-    expected_yield: bestMatch ? `${bestMatch.yield_per_ha} quintals/ha` : "0",
-    season: bestMatch ? bestMatch.season : "N/A",
+    expected_yield: bestMatch ? bestMatch.yield_per_ha : 0,
+    season: bestMatch ? bestMatch.season_key : "N/A",
     estimated_profit: bestMatch ? bestMatch.estimated_profit : "N/A"
   });
 });
