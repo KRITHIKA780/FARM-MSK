@@ -6,5 +6,4 @@ build/
 uploads/
 .DS_Store
 *.log
-.agent/
 .gemini/

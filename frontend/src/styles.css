@@ -1,5 +1,29 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
+@keyframes pulse-red {
+    0% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+    }
+
+    70% {
+        transform: scale(1.1);
+        box-shadow: 0 0 0 10px rgba(239, 68, 68, 0);
+    }
+
+    100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+    }
+}
+
+.listening-pulse {
+    animation: pulse-red 1.5s infinite;
+    background: rgba(239, 68, 68, 0.2) !important;
+    border-color: #ef4444 !important;
+    color: #ef4444 !important;
+}
+
 :root {
     --primary: #10b981;
     --primary-dark: #059669;
@@ -1253,5 +1277,767 @@ body::before {
 
     .page-card {
         padding: 25px;
+    }
+
+    .period-buttons {
+        flex-direction: column;
+    }
+
+    .period-btn {
+        width: 100%;
+    }
+
+    .chart-controls {
+        flex-direction: column;
+        gap: 15px;
+    }
+
+    .price-summary {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* ===== FARM-THEMED MARKET PRICE DASHBOARD ===== */
+/* Light theme with soft yellow and green - synchronized with crop field background */
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap');
+
+.market-dashboard {
+    background: linear-gradient(135deg,
+            rgba(254, 252, 232, 0.95) 0%,
+            rgba(236, 253, 245, 0.95) 25%,
+            rgba(254, 249, 195, 0.95) 50%,
+            rgba(220, 252, 231, 0.95) 75%,
+            rgba(255, 251, 235, 0.95) 100%);
+    color: #14532d;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+    position: relative;
+    overflow: hidden;
+}
+
+/* Animated gradient border - Farm colors */
+.market-dashboard::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    padding: 2px;
+    background: linear-gradient(135deg, #eab308, #84cc16, #22c55e, #16a34a, #a3e635);
+    background-size: 300% 300%;
+    animation: gradientBorder 6s ease infinite;
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    border-radius: 24px;
+    pointer-events: none;
+}
+
+@keyframes gradientBorder {
+    0% {
+        background-position: 0% 50%;
+    }
+
+    50% {
+        background-position: 100% 50%;
+    }
+
+    100% {
+        background-position: 0% 50%;
+    }
+}
+
+/* Decorative floating blobs - Farm green glow */
+.market-dashboard::after {
+    content: '';
+    position: absolute;
+    top: -100px;
+    right: -100px;
+    width: 300px;
+    height: 300px;
+    background: radial-gradient(circle, rgba(34, 197, 94, 0.25) 0%, transparent 70%);
+    filter: blur(60px);
+    animation: floatBlob 8s ease-in-out infinite;
+    pointer-events: none;
+}
+
+@keyframes floatBlob {
+
+    0%,
+    100% {
+        transform: translate(0, 0) rotate(0deg);
+    }
+
+    25% {
+        transform: translate(-30px, 30px) rotate(90deg);
+    }
+
+    50% {
+        transform: translate(0, 50px) rotate(180deg);
+    }
+
+    75% {
+        transform: translate(30px, 30px) rotate(270deg);
+    }
+}
+
+.market-dashboard .page-heading {
+    font-family: 'Poppins', sans-serif;
+    font-size: 2.2rem;
+    font-weight: 800;
+    background: linear-gradient(135deg, #eab308, #a3e635, #22c55e, #16a34a);
+    background-size: 200% 200%;
+    animation: shimmerText 3s ease infinite;
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: 0 0 40px rgba(34, 197, 94, 0.3);
+}
+
+@keyframes shimmerText {
+    0% {
+        background-position: 0% 50%;
+    }
+
+    50% {
+        background-position: 100% 50%;
+    }
+
+    100% {
+        background-position: 0% 50%;
+    }
+}
+
+.market-dashboard .page-subheading {
+    color: #166534;
+    font-weight: 500;
+}
+
+.market-dashboard .page-header {
+    border-bottom: 2px solid;
+    border-image: linear-gradient(90deg, #22c55e, #84cc16, #eab308, transparent) 1;
+    padding-bottom: 25px;
+}
+
+.market-dashboard .page-icon {
+    font-size: 4rem;
+    animation: bounce 2s ease-in-out infinite;
+    filter: drop-shadow(0 0 20px rgba(34, 197, 94, 0.5));
+}
+
+@keyframes bounce {
+
+    0%,
+    100% {
+        transform: translateY(0);
+    }
+
+    50% {
+        transform: translateY(-10px);
+    }
+}
+
+/* Chart Controls Container - Light Farm Theme */
+.chart-controls {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 20px;
+    margin-bottom: 30px;
+    padding: 24px;
+    background: linear-gradient(135deg,
+            rgba(255, 255, 255, 0.9) 0%,
+            rgba(236, 253, 245, 0.85) 50%,
+            rgba(254, 252, 232, 0.9) 100%);
+    backdrop-filter: blur(10px);
+    border-radius: 20px;
+    border: 2px solid rgba(34, 197, 94, 0.3);
+    box-shadow:
+        0 8px 32px rgba(34, 197, 94, 0.1),
+        inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    position: relative;
+    overflow: hidden;
+}
+
+.chart-controls::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent);
+    animation: shimmerEffect 3s infinite;
+}
+
+@keyframes shimmerEffect {
+    0% {
+        left: -100%;
+    }
+
+    100% {
+        left: 100%;
+    }
+}
+
+/* Crop Selector - Light Theme */
+.crop-selector {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    position: relative;
+    z-index: 1;
+}
+
+.crop-selector label {
+    font-family: 'Poppins', sans-serif;
+    font-weight: 700;
+    color: #166534;
+    font-size: 1rem;
+    text-shadow: none;
+}
+
+.crop-select {
+    padding: 14px 24px;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(236, 253, 245, 0.9));
+    border: 2px solid rgba(34, 197, 94, 0.5);
+    border-radius: 50px;
+    color: #14532d;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    min-width: 200px;
+    box-shadow: 0 4px 20px rgba(34, 197, 94, 0.15);
+}
+
+.crop-select:hover {
+    border-color: #22c55e;
+    background: linear-gradient(135deg, rgba(220, 252, 231, 0.95), rgba(187, 247, 208, 0.9));
+    transform: translateY(-3px);
+    box-shadow: 0 8px 30px rgba(34, 197, 94, 0.25);
+}
+
+.crop-select:focus {
+    outline: none;
+    border-color: #22c55e;
+    box-shadow:
+        0 0 0 4px rgba(34, 197, 94, 0.15),
+        0 8px 30px rgba(34, 197, 94, 0.25);
+}
+
+.crop-select option {
+    background: #f0fdf4;
+    color: #14532d;
+    padding: 12px;
+}
+
+/* Period Selection Buttons - Light Theme Pill Buttons */
+.period-buttons {
+    display: flex;
+    gap: 15px;
+    flex-wrap: wrap;
+    position: relative;
+    z-index: 1;
+}
+
+.period-btn {
+    padding: 14px 28px;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(236, 253, 245, 0.9));
+    border: 2px solid rgba(34, 197, 94, 0.4);
+    border-radius: 50px;
+    color: #166534;
+    font-family: 'Poppins', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    position: relative;
+    overflow: hidden;
+}
+
+.period-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, #22c55e, #84cc16, #eab308);
+    opacity: 0;
+    transition: opacity 0.3s;
+    border-radius: 50px;
+}
+
+.period-btn:hover {
+    border-color: transparent;
+    color: #ffffff;
+    transform: translateY(-4px) scale(1.02);
+    box-shadow:
+        0 10px 30px rgba(34, 197, 94, 0.25),
+        0 4px 15px rgba(132, 204, 22, 0.15);
+}
+
+.period-btn:hover::before {
+    opacity: 1;
+}
+
+.period-btn:hover>* {
+    position: relative;
+    z-index: 1;
+}
+
+.period-btn.active {
+    background: linear-gradient(135deg, #22c55e, #84cc16, #eab308);
+    border-color: transparent;
+    color: #ffffff;
+    box-shadow:
+        0 6px 25px rgba(34, 197, 94, 0.35),
+        0 4px 15px rgba(132, 204, 22, 0.25),
+        inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    animation: pulseGlow 2s ease-in-out infinite;
+}
+
+@keyframes pulseGlow {
+
+    0%,
+    100% {
+        box-shadow: 0 6px 25px rgba(34, 197, 94, 0.35), 0 4px 15px rgba(132, 204, 22, 0.25);
+    }
+
+    50% {
+        box-shadow: 0 8px 35px rgba(34, 197, 94, 0.5), 0 6px 25px rgba(132, 204, 22, 0.4);
+    }
+}
+
+/* Chart Container - Light Theme */
+.chart-container {
+    background: linear-gradient(135deg,
+            rgba(255, 255, 255, 0.95) 0%,
+            rgba(240, 253, 244, 0.92) 50%,
+            rgba(254, 252, 232, 0.9) 100%);
+    border-radius: 24px;
+    padding: 35px;
+    margin-bottom: 30px;
+    border: 2px solid rgba(34, 197, 94, 0.3);
+    height: 420px;
+    position: relative;
+    box-shadow:
+        0 20px 50px rgba(139, 92, 246, 0.15),
+        0 10px 30px rgba(236, 72, 153, 0.1),
+        inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    overflow: hidden;
+}
+
+.chart-container::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    left: -50%;
+    width: 200%;
+    height: 200%;
+    background: conic-gradient(from 0deg,
+            transparent,
+            rgba(139, 92, 246, 0.1),
+            transparent,
+            rgba(236, 72, 153, 0.1),
+            transparent,
+            rgba(14, 165, 233, 0.1),
+            transparent);
+    animation: rotateGlow 10s linear infinite;
+    pointer-events: none;
+}
+
+@keyframes rotateGlow {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.chart-container::after {
+    content: '';
+    position: absolute;
+    bottom: -100px;
+    left: -100px;
+    width: 250px;
+    height: 250px;
+    background: radial-gradient(circle, rgba(34, 197, 94, 0.2) 0%, transparent 70%);
+    filter: blur(40px);
+    pointer-events: none;
+}
+
+/* Price Summary Cards - Light Theme */
+.price-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 25px;
+    margin-bottom: 35px;
+}
+
+.summary-item {
+    background: linear-gradient(145deg,
+            rgba(255, 255, 255, 0.95),
+            rgba(240, 253, 244, 0.9));
+    border-radius: 20px;
+    padding: 28px;
+    text-align: center;
+    border: 2px solid rgba(34, 197, 94, 0.25);
+    transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    position: relative;
+    overflow: hidden;
+}
+
+.summary-item::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, #22c55e, #84cc16, #eab308);
+    opacity: 0;
+    transition: opacity 0.3s;
+}
+
+.summary-item:hover {
+    transform: translateY(-8px) scale(1.02);
+    border-color: rgba(34, 197, 94, 0.5);
+    box-shadow:
+        0 20px 40px rgba(34, 197, 94, 0.15),
+        0 10px 20px rgba(132, 204, 22, 0.1);
+}
+
+.summary-item:hover::before {
+    opacity: 1;
+}
+
+.summary-item.current-price {
+    background: linear-gradient(135deg,
+            rgba(220, 252, 231, 0.95),
+            rgba(187, 247, 208, 0.9),
+            rgba(254, 249, 195, 0.85));
+    border-color: rgba(34, 197, 94, 0.5);
+    box-shadow: 0 8px 30px rgba(34, 197, 94, 0.2);
+}
+
+.summary-item.current-price::before {
+    background: linear-gradient(90deg, #10b981, #22c55e, #84cc16);
+    opacity: 1;
+}
+
+.summary-item.price-change {
+    background: linear-gradient(135deg,
+            rgba(254, 252, 232, 0.95),
+            rgba(254, 249, 195, 0.9));
+}
+
+.summary-item.price-range {
+    background: linear-gradient(135deg,
+            rgba(236, 253, 245, 0.95),
+            rgba(220, 252, 231, 0.9));
+}
+
+.summary-label {
+    display: block;
+    font-family: 'Poppins', sans-serif;
+    font-size: 0.9rem;
+    color: #166534;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 12px;
+}
+
+.summary-value {
+    font-family: 'Poppins', sans-serif;
+    font-size: 2rem;
+    font-weight: 800;
+    color: #14532d;
+    display: block;
+    text-shadow: none;
+}
+
+.summary-value.positive {
+    background: linear-gradient(135deg, #16a34a, #15803d);
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: none;
+}
+
+.summary-value.negative {
+    background: linear-gradient(135deg, #dc2626, #b91c1c);
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: none;
+}
+
+.summary-value.range {
+    font-size: 1.3rem;
+    background: linear-gradient(135deg, #0369a1, #0284c7);
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.summary-unit {
+    font-size: 0.95rem;
+    color: #166534;
+    margin-top: 8px;
+    display: block;
+    font-weight: 500;
+}
+
+/* Market Section - Light Theme */
+.market-section {
+    background: linear-gradient(135deg,
+            rgba(255, 255, 255, 0.95),
+            rgba(240, 253, 244, 0.9));
+    border-radius: 24px;
+    padding: 30px;
+    border: 2px solid rgba(34, 197, 94, 0.3);
+    position: relative;
+    overflow: hidden;
+}
+
+.market-section::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, #22c55e, #84cc16, #eab308);
+}
+
+.section-title {
+    font-family: 'Poppins', sans-serif;
+    font-size: 1.4rem;
+    font-weight: 800;
+    background: linear-gradient(135deg, #166534, #15803d);
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 25px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+/* Enhanced Market List for Dashboard - Light Theme */
+.market-dashboard .market-list {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+.market-dashboard .market-item {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    align-items: center;
+    gap: 24px;
+    padding: 20px 28px;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.9), rgba(236, 253, 245, 0.85));
+    border-radius: 18px;
+    border: 2px solid rgba(34, 197, 94, 0.2);
+    cursor: pointer;
+    transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    position: relative;
+    overflow: hidden;
+}
+
+.market-dashboard .market-item::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background: linear-gradient(180deg, #22c55e, #84cc16);
+    opacity: 0;
+    transition: opacity 0.3s;
+}
+
+.market-dashboard .market-item:hover {
+    background: linear-gradient(135deg, rgba(220, 252, 231, 0.95), rgba(187, 247, 208, 0.9));
+    border-color: rgba(34, 197, 94, 0.5);
+    transform: translateX(8px) scale(1.01);
+    box-shadow:
+        0 10px 30px rgba(34, 197, 94, 0.15),
+        0 5px 15px rgba(132, 204, 22, 0.1);
+}
+
+.market-dashboard .market-item:hover::before {
+    opacity: 1;
+}
+
+.market-dashboard .market-item.selected {
+    background: linear-gradient(135deg,
+            rgba(187, 247, 208, 0.95),
+            rgba(220, 252, 231, 0.9),
+            rgba(254, 249, 195, 0.85));
+    border-color: rgba(34, 197, 94, 0.6);
+    box-shadow:
+        0 8px 25px rgba(34, 197, 94, 0.2),
+        inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.market-dashboard .market-item.selected::before {
+    opacity: 1;
+    background: linear-gradient(180deg, #22c55e, #84cc16, #eab308);
+    width: 5px;
+}
+
+.market-dashboard .market-item.selected::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    padding: 2px;
+    background: linear-gradient(135deg, #22c55e, #84cc16, #eab308);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    border-radius: 18px;
+    animation: rainbowPulse 3s ease infinite;
+}
+
+@keyframes rainbowPulse {
+
+    0%,
+    100% {
+        opacity: 0.5;
+    }
+
+    50% {
+        opacity: 0.8;
+    }
+}
+
+.market-dashboard .market-crop {
+    font-family: 'Poppins', sans-serif;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: #14532d;
+    text-shadow: none;
+}
+
+.market-dashboard .market-price {
+    font-family: 'Poppins', sans-serif;
+    font-size: 1.2rem;
+    font-weight: 800;
+    background: linear-gradient(135deg, #16a34a, #15803d);
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: none;
+}
+
+.market-dashboard .market-trend {
+    font-size: 1.5rem;
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 14px;
+    font-weight: bold;
+    transition: all 0.3s ease;
+}
+
+.market-dashboard .market-trend.up {
+    background: linear-gradient(135deg, rgba(34, 197, 94, 0.25), rgba(16, 185, 129, 0.2));
+    color: #22c55e;
+    box-shadow: 0 4px 15px rgba(34, 197, 94, 0.3);
+    animation: trendPulseUp 2s ease-in-out infinite;
+}
+
+@keyframes trendPulseUp {
+
+    0%,
+    100% {
+        transform: translateY(0);
+    }
+
+    50% {
+        transform: translateY(-3px);
+    }
+}
+
+.market-dashboard .market-trend.down {
+    background: linear-gradient(135deg, rgba(239, 68, 68, 0.25), rgba(220, 38, 38, 0.2));
+    color: #ef4444;
+    box-shadow: 0 4px 15px rgba(239, 68, 68, 0.3);
+    animation: trendPulseDown 2s ease-in-out infinite;
+}
+
+@keyframes trendPulseDown {
+
+    0%,
+    100% {
+        transform: translateY(0);
+    }
+
+    50% {
+        transform: translateY(3px);
+    }
+}
+
+.market-dashboard .market-trend.stable {
+    background: linear-gradient(135deg, rgba(251, 191, 36, 0.25), rgba(234, 179, 8, 0.2));
+    color: #fbbf24;
+    box-shadow: 0 4px 15px rgba(251, 191, 36, 0.3);
+}
+
+/* Chart Animation - Enhanced */
+@keyframes chartFadeIn {
+    from {
+        opacity: 0;
+        transform: scale(0.9) translateY(20px);
+    }
+
+    to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+}
+
+.chart-container canvas {
+    animation: chartFadeIn 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    position: relative;
+    z-index: 1;
+}
+
+/* Extra decorative elements */
+.market-dashboard .page-card {
+    position: relative;
+}
+
+/* Floating particles effect (optional enhancement) */
+@keyframes floatParticle {
+
+    0%,
+    100% {
+        transform: translateY(0) translateX(0) rotate(0deg);
+        opacity: 0.3;
+    }
+
+    25% {
+        transform: translateY(-20px) translateX(10px) rotate(90deg);
+        opacity: 0.6;
+    }
+
+    50% {
+        transform: translateY(-40px) translateX(-5px) rotate(180deg);
+        opacity: 0.3;
+    }
+
+    75% {
+        transform: translateY(-20px) translateX(-10px) rotate(270deg);
+        opacity: 0.6;
     }
 }
